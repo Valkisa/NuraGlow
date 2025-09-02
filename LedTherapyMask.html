@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>LED Therapy Mask</title>
+  <link rel="stylesheet" href="NuraGlow.css" />
+</head>
+<body>
+  <!-- Единствен header -->
+  <header>
+    <h1>NuraGlow</h1>
+    <nav>
+      <a href="NuraGlow.html">Home</a>
+      <a href="NuraGlow.html#products">Shop</a>
+      <a href="NuraGlow.html#about">About</a>
+      <a href="NuraGlow.html#contact">Contact</a>
+    </nav>
+    <div id="headerCart" class="header-cart">
+      🛒 <span id="cartCount">0</span>
+    </div>
+  </header>
+
+  <!-- Секция на продукта -->
+  <section class="product-page">
+    <div class="product-container"
+         data-name="LED Therapy Mask" 
+         data-price="59.99" 
+         data-image="images/mask1.jpg"
+         data-description="Rejuvenate your skin with our state-of-the-art LED light therapy mask, designed to reduce wrinkles, fight acne, and enhance skin tone with seven different light modes tailored to your skincare needs.">
+      <div class="image-section">
+        <div class="image-zoom-container">
+          <img id="mainImage" src="images/mask1.jpg" alt="Product">
+          <div id="zoomResult"></div>
+        </div>
+        <div class="thumbnail-row">
+          <img class="thumbnail active" src="images/mask1.jpg" alt="Thumb 1" />
+          <img class="thumbnail" src="images/mask2.jpg" alt="Thumb 2" />
+          <img class="thumbnail" src="images/mask3.jpg" alt="Thumb 3" />
+          <img class="thumbnail" src="images/mask4.jpg" alt="Thumb 4" />
+        </div>
+      </div>
+      <div class="details-section">
+        <h1>LED Therapy Mask</h1>
+        <p class="price">$59.99</p>
+        <p class="description">Rejuvenate your skin with our state-of-the-art LED light therapy mask, designed to reduce wrinkles, fight acne, and enhance skin tone with seven different light modes tailored to your skincare needs.</p>
+        <ul class="features">
+          <li>7-color LED light options</li>
+          <li>Wireless and rechargeable</li>
+          <li>Comfort-fit ergonomic design</li>
+          <li>Safe for all skin types</li>
+        </ul>
+        <div class="buttons">
+          <button class="buy-now">Buy Now</button>
+          <button class="add-to-cart">Add to Cart</button>
+          <button class="share">Share</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer>
+    &copy; 2025 GlowCare. All rights reserved.
+  </footer>
+
+ <!-- Cart Sidebar -->
+  <div id="cartSidebar" class="cart-sidebar hidden">
+    <div class="cart-header">
+      <h2>Your Cart</h2>
+      <button id="closeCart" class="close-btn">×</button>
+    </div>
+    <div class="cart-content">
+      <p class="empty">Your cart is empty.</p>
+      <ul id="cartItems"></ul>
+      <div class="checkout-action" style="margin-top: 16px; text-align: center;">
+    <a href="checkout.html">
+    <button class="proceed-checkout-btn"
+     style="padding: 10px 20px;
+     background-color: #ff8d82;
+     color: white;
+     border: none;
+     cursor: pointer;
+     ">Proceed to Checkout
+    </button>
+  </a>
+</div>
+
+    </div>
+  </div>
+  <div id="cartOverlay" class="cart-overlay hidden"></div>
+
+  <script src="NuraGlow.js"></script>
+
+  <div id="cartOverlay" class="cart-overlay hidden"></div>
+
+<aside id="cartSidebar" class="cart-sidebar hidden">
+  <button id="closeCart" class="close-cart">×</button>
+  <h2>Your Cart</h2>
+  <ul id="cartItems" class="cart-items"></ul>
+  <p class="empty">Your cart is empty.</p>
+</aside>
+
+
+  <!-- JavaScript -->
+  <script src="NuraGlow.js"></script>
+</body>
+</html>

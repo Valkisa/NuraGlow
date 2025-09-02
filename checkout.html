@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>Checkout</title>
+    <link rel="stylesheet" href="NuraGlow.css" />
+</head>
+<body>
+<header>
+    <h1><a href="NuraGlow.html" style="text-decoration: none; color: inherit;">NuraGlow</a></h1>
+    <nav>
+      <a href="NuraGlow.html#products">Shop</a>
+      <a href="NuraGlow.html#about">About</a>
+      <a href="NuraGlow.html#contact">Contact Us</a>
+    </nav>
+    <div class="loader" id="loader"></div>
+    <!-- Ако искаш иконка на количката в header, махни коментара -->
+    <!-- <div id="headerCart" class="header-cart">🛒 <span id="cartCount">0</span></div> -->
+</header>
+
+<h1>Checkout</h1>
+
+<div class="cart-summary" id="cartSummary"></div>
+<button id="markAllBtn">Mark All</button>
+<div class="total" id="cartTotal"></div>
+
+<!-- Checkout форма -->
+<form id="checkoutForm">
+    <input type="text" name="full_name" placeholder="Full Name" required />
+    <input type="email" name="email" placeholder="Email" required />
+    <input type="text" name="location" placeholder="Delivery Address" required />
+
+    <input type="hidden" name="order_id" id="order_id" value="" />
+    <input type="hidden" name="orders" id="orders" />
+    <input type="hidden" name="cost_shipping" id="cost_shipping" />
+    <input type="hidden" name="cost_tax" id="cost_tax" />
+    <input type="hidden" name="cost_total" id="cost_total" />
+
+    <h2>Shipping Information</h2>
+    <button type="submit" id="submit">Submit Order</button>
+</form>
+
+<!-- Sidebar cart -->
+<aside id="cartSidebar" class="cart-sidebar hidden">
+  <div class="cart-header">
+    <h2>Your Cart</h2>
+    <button id="closeCart" class="close-btn">×</button>
+  </div>
+  <div class="cart-content">
+    <p class="empty">Your cart is empty.</p>
+    <ul id="cartItems"></ul>
+    <div class="checkout-action" style="margin-top: 16px; text-align: center;">
+      <a href="checkout.html">
+        <button class="proceed-checkout-btn" style="padding: 10px 20px; background-color: black; color: white; border: none; cursor: pointer;">
+          Proceed to Checkout
+        </button>
+      </a>
+    </div>
+  </div>
+</aside>
+<div id="cartOverlay" class="cart-overlay hidden"></div>
+
+<script type="text/javascript" src="https://cdn.jsdelivr.net/npm/emailjs-com@3/dist/email.min.js"></script>
+<script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdn.emailjs.com/sdk/3.2.0/email.min.js"></script>
+<script>
+  emailjs.init("template_knegnwo"); // замени your_user_id с твоето user_id от EmailJS dashboard
+</script>
+
+
+<script type="text/javascript">
+// Инициализация на EmailJS
+emailjs.init("Om1zJuxqZXYTyGql2"); // Твоят public key
+
+const { jsPDF } = window.jspdf;
+
+const loader = document.getElementById("loader");
+const cartSummary = document.getElementById("cartSummary");
+const cartTotal = document.getElementById("cartTotal");
+const checkoutForm = document.getElementById("checkoutForm");
+const markAllBtn = document.getElementById("markAllBtn");
+
+const cartSidebar = document.getElementById("cartSidebar");
+const cartOverlay = document.getElementById("cartOverlay");
+const cartItemsList = document.getElementById("cartItems");
+const closeCartBtn = document.getElementById("closeCart");
+const headerCartBtn = document.getElementById("headerCart");
+
+let cart = JSON.parse(localStorage.getItem("cart")) || {};
+let total = 0;
+
+function calculateTotal() {
+  total = 0;
+  document.querySelectorAll(".cart-item input[type='checkbox']").forEach(checkbox => {
+    if (checkbox.checked) {
+      const price = parseFloat(checkbox.dataset.price);
+      const qty = parseInt(checkbox.dataset.quantity);
+      total += price * qty;
+    }
+  });
+  cartTotal.textContent = `Total: $${total.toFixed(2)}`;
+}
+
+function updateCartStorage() {
+  localStorage.setItem("cart", JSON.stringify(cart));
+  updateCartCount();
+}
+
+function updateCartCount() {
+  const countSpan = document.querySelector("#headerCart span");
+  if (!countSpan) return;
+  const count = Object.values(cart).reduce((acc, item) => acc + item.quantity, 0);
+  countSpan.textContent = count;
+}
+
+function renderCartItems() {
+  cartSummary.innerHTML = "";
+  if (Object.keys(cart).length === 0) {
+    cartSummary.innerHTML = "<p>Your cart is empty.</p>";
+    cartTotal.textContent = "";
+    checkoutForm.style.display = "none";
+    markAllBtn.style.display = "none";
+    return;
+  }
+
+  checkoutForm.style.display = "block";
+  markAllBtn.style.display = "inline-block";
+
+  Object.entries(cart).forEach(([key, item], index) => {
+    const div = document.createElement("div");
+    div.className = "cart-item";
+
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.dataset.price = parseFloat(item.price.replace("$", ""));
+    checkbox.dataset.quantity = item.quantity;
+    checkbox.id = `item-${index}`;
+
+    const span = document.createElement("span");
+    span.textContent = `${item.name} – $${item.price}`;
+
+    const quantitySpan = document.createElement("span");
+    quantitySpan.textContent = `x${item.quantity}`;
+    quantitySpan.id = `qty-${key}`;
+
+    const itemLeft = document.createElement("div");
+    itemLeft.className = "item-left";
+    itemLeft.appendChild(checkbox);
+    itemLeft.appendChild(span);
+
+    const qtyControls = document.createElement("div");
+    qtyControls.className = "qty-controls";
+
+    const minusBtn = document.createElement("button");
+    minusBtn.textContent = "-";
+    minusBtn.addEventListener("click", e => {
+      e.stopPropagation();
+      if (item.quantity > 1) {
+        item.quantity--;
+        checkbox.dataset.quantity = item.quantity;
+        quantitySpan.textContent = `x${item.quantity}`;
+        updateCartStorage();
+        calculateTotal();
+        renderSidebarCart();
+      } else {
+        delete cart[key];
+        updateCartStorage();
+        renderCartItems();
+        calculateTotal();
+        renderSidebarCart();
+      }
+    });
+
+    const plusBtn = document.createElement("button");
+    plusBtn.textContent = "+";
+    plusBtn.addEventListener("click", e => {
+      e.stopPropagation();
+      item.quantity++;
+      checkbox.dataset.quantity = item.quantity;
+      quantitySpan.textContent = `x${item.quantity}`;
+      updateCartStorage();
+      calculateTotal();
+      renderSidebarCart();
+    });
+
+    qtyControls.appendChild(minusBtn);
+    qtyControls.appendChild(quantitySpan);
+    qtyControls.appendChild(plusBtn);
+
+    div.appendChild(itemLeft);
+    div.appendChild(qtyControls);
+
+    div.addEventListener("click", () => {
+      checkbox.checked = !checkbox.checked;
+      calculateTotal();
+    });
+
+    cartSummary.appendChild(div);
+  });
+
+  calculateTotal();
+}
+
+function renderSidebarCart() {
+  cartItemsList.innerHTML = "";
+  const keys = Object.keys(cart);
+  if (keys.length === 0) {
+    cartItemsList.style.display = "none";
+    cartItemsList.nextElementSibling?.classList.remove("hidden");
+    return;
+  }
+  cartItemsList.style.display = "block";
+  if(cartItemsList.nextElementSibling){
+    cartItemsList.nextElementSibling.classList.add("hidden");
+  }
+
+  keys.forEach(key => {
+    const item = cart[key];
+    const li = document.createElement("li");
+    li.textContent = `${item.name} x${item.quantity} - ${item.price}`;
+    cartItemsList.appendChild(li);
+  });
+}
+
+function openCartSidebar() {
+  cartSidebar.classList.remove("hidden");
+  cartOverlay.classList.remove("hidden");
+  renderSidebarCart();
+}
+
+function closeCartSidebar() {
+  cartSidebar.classList.add("hidden");
+  cartOverlay.classList.add("hidden");
+}
+
+markAllBtn.addEventListener("click", () => {
+  document.querySelectorAll(".cart-item input[type='checkbox']").forEach(cb => cb.checked = true);
+  calculateTotal();
+});
+
+if (headerCartBtn) {
+  headerCartBtn.addEventListener("click", openCartSidebar);
+}
+
+if (closeCartBtn) {
+  closeCartBtn.addEventListener("click", closeCartSidebar);
+}
+
+cartOverlay.addEventListener("click", closeCartSidebar);
+
+function generateInvoicePDF(data, total) {
+  const doc = new jsPDF();
+  doc.text("Invoice / Receipt", 10, 10);
+  doc.text(`Name: ${data.full_name}`, 10, 20);
+  doc.text(`Email: ${data.email}`, 10, 30);
+  doc.text(`Address: ${data.location}`, 10, 40);
+  doc.text(`Total: $${total.toFixed(2)}`, 10, 50);
+  return doc.output("blob");
+}
+
+checkoutForm.addEventListener("submit", e => {
+  e.preventDefault();
+  loader.style.display = "block";
+
+  const formData = new FormData(checkoutForm);
+  const data = {};
+  formData.forEach((v, k) => data[k] = v);
+
+  // Вземаме маркираните продукти
+  let orderItems = [];
+  document.querySelectorAll(".cart-item input[type='checkbox']").forEach((checkbox, i) => {
+    if(checkbox.checked){
+      const key = Object.keys(cart)[i];
+      orderItems.push({...cart[key]});
+    }
+  });
+
+  if(orderItems.length === 0){
+    alert("Please select at least one item to order.");
+    loader.style.display = "none";
+    return;
+  }
+
+  // Изчисляване на такси и доставка (примерни стойности)
+  const cost_shipping = 5.00;
+  const cost_tax = total * 0.1; // 10% tax approx
+  const cost_total = total + cost_shipping + cost_tax;
+
+  // Попълване на скритите полета във формата
+  document.getElementById("orders").value = JSON.stringify(orderItems);
+  document.getElementById("cost_shipping").value = cost_shipping;
+  document.getElementById("cost_tax").value = cost_tax.toFixed(2);
+  document.getElementById("cost_total").value = cost_total.toFixed(2);
+
+  // Подготвяме params за EmailJS
+  const params = {
+    from_name: data.full_name,
+    from_email: data.email,
+    to_email: "valentinmatanov@gmail.com", // Твой имейл като получател
+    orders: orderItems.map(item => ({
+      name: item.name,
+      units: item.quantity,
+      price: parseFloat(item.price.replace("$", "")) // изчистваме евентуално $ и ползваме число
+    })),
+    cost_shipping: cost_shipping.toFixed(2),
+    cost_tax: cost_tax.toFixed(2),
+    cost_total: cost_total.toFixed(2)
+  };
+
+  emailjs.send("service_pc6r77q", "template_knegnwo", params)
+    .then(() => {
+      loader.style.display = "none";
+      alert("Order placed successfully! A confirmation email was sent.");
+
+      // Създаване и изтегляне на PDF фактура
+      const pdfBlob = generateInvoicePDF(data, cost_total);
+      const url = URL.createObjectURL(pdfBlob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "invoice.pdf";
+      a.click();
+      URL.revokeObjectURL(url);
+
+      // Изчистване на поръчаните продукти от количката
+      orderItems.forEach(item => {
+        const key = Object.keys(cart).find(k => cart[k].name === item.name);
+        if(key){
+          delete cart[key];
+        }
+      });
+      updateCartStorage();
+      renderCartItems();
+      closeCartSidebar();
+      checkoutForm.reset();
+    })
+    .catch(error => {
+      loader.style.display = "none";
+      alert("Failed to send order email: " + error.text);
+    });
+});
+
+// Начално зареждане
+renderCartItems();
+updateCartCount();
+</script>
+
+<style>
+  header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 20px;
+  position: relative;
+  background-color: #fff;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+header h1 {
+  margin: 0;
+  font-size: 1.8rem;
+  color: #d65f4a;
+}
+
+nav {
+  display: flex;
+  gap: 20px;
+  flex-grow: 1;
+  margin-left: 20px;
+}
+
+.header-cart {
+  position: relative;
+  cursor: pointer;
+  font-size: 24px;
+  user-select: none;
+  margin-left: 20px;
+}
+
+.quantity-controls {
+  display: inline-flex;
+  gap: 5px;
+  margin-left: 10px;
+}
+
+.quantity-controls button {
+  padding: 2px 6px;
+  font-size: 16px;
+  cursor: pointer;
+}
+    body {
+      font-family: Arial, sans-serif;
+      padding: 20px;
+      max-width: 700px;
+      margin: auto;
+    }
+    h1 {
+      text-align: center;
+    }
+    .cart-summary {
+      margin-top: 30px;
+    }
+    .cart-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #ccc;
+      padding: 12px 0;
+      cursor: pointer;
+    }
+    .item-left {
+      flex: 1;
+      display: flex;
+      align-items: center;
+    }
+    .item-left input[type="checkbox"] {
+      margin-right: 10px;
+      transform: scale(1.2);
+      pointer-events: none; /* за да не се пречи на click върху item */
+    }
+    .qty-controls {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .qty-controls button {
+      padding: 3px 8px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .total {
+      font-weight: bold;
+      font-size: 1.2em;
+      margin-top: 20px;
+      text-align: 2px right;
+    }
+    form {
+      margin-top: 30px;
+    }
+    input[type="text"], input[type="email"], textarea {
+      width: 100%;
+      padding: 10px;
+      margin-top: 10px;
+      margin-bottom: 20px;
+    }
+    button[type="submit"],
+    #markAllBtn {
+    display: inline-block;
+    padding: 12px 27px;
+    margin-right: 0px;
+    border: none;
+    border-radius: 25px;
+    font-weight: bold;
+    color: #fff;
+    background-color: #ff6f61;
+    cursor: pointer;
+    transition: background-color 0.3s ease;
+    }
+    #markAllBtn {
+      float: right;
+      margin-top: 10px;
+    }
+    #markAllBtn:hover{ 
+    background-color: #ff8d82;
+    }
+    #submit:hover{
+    background-color: #ff8d82; 
+    }
+
+    .loader {
+    display: none;
+    border: 4px solid #f3f3f3;
+    border-top: 4px solid black;
+    border-radius: 50%;
+    width: 30px;
+    height: 30px;
+    animation: spin 1s linear infinite;
+    margin: 10px auto;
+  }
+
+  @keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+  }    
+
+</style>
+</body>
+</html>
